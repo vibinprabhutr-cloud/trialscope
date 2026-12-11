@@ -1,0 +1,135 @@
+import { Suspense } from "react";
+import Form from "next/form";
+import Link from "next/link";
+import { pool } from "@/lib/db";
+
+const PAGE_SIZE = 20;
+
+const PHASES: Record<string, string> = {
+    EARLY_PHASE1: "Early phase 1",
+    PHASE1: "Phase 1",
+    "PHASE1/PHASE2": "Phase 1/2",
+    PHASE2: "Phase 2",
+    "PHASE2/PHASE3": "Phase 2/3",
+    PHASE3: "Phase 3",
+    PHASE4: "Phase 4",
+    NOT_APPLICABLE: "Not applicable",
+};
+
+type Trial = {
+    nct_id: string;
+    title: string;
+    sponsor_name: string;
+    phase: string | null;
+    status: string;
+    start_year: number | null;
+    total: number;
+};
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+export default function TrialsPage({ searchParams }: PageProps<"/trials">) {
+    return (
+        <main className="mx-auto max-w-5xl px-6 py-16">
+        <h1 className="text-3xl font-semibold">Search trials</h1>
+        <Suspense fallback={<p className="mt-8 text-zinc-400">Loading…</p>}>
+            <Search searchParams={searchParams} />
+        </Suspense>
+        </main>
+    );
+}
+
+async function Search({ searchParams }: { searchParams: Promise<SearchParams> }) {
+    const params = await searchParams;
+    const q = typeof params.q === "string" ? params.q.trim() : "";
+    const phase = typeof params.phase === "string" ? params.phase : "";
+    const active = params.active === "1";
+    const page = toPage(params.page);
+
+    const { rows } = await pool.query<Trial>(
+        `SELECT nct_id, title, sponsor_name, phase,
+                initcap(replace(status, '_', ' ')) AS status,
+                start_year,
+                count(*) OVER ()::int AS total
+        FROM trial_facts AS f
+        WHERE (title ILIKE $1 OR sponsor_name ILIKE $1 OR nct_id ILIKE $1
+                OR EXISTS (SELECT 1 FROM trial_drugs AS d
+                        WHERE d.nct_id = f.nct_id AND d.drug ILIKE $1))
+        AND ($2 = '' OR phase = $2)
+        AND (NOT $3 OR is_active)
+        ORDER BY start_date DESC NULLS LAST, nct_id
+        LIMIT $4 OFFSET $5`,
+        [`%${q}%`, phase, active, PAGE_SIZE, (page - 1) * PAGE_SIZE],
+    );
+
+    const total = rows[0]?.total ?? 0;
+    const pages = Math.ceil(total / PAGE_SIZE);
+    const pageLink = (p: number) =>
+        `/trials?${new URLSearchParams({ q, phase, active: active ? "1" : "", page: String(p) })}`;
+
+    return (
+        <>
+        <Form action="/trials" className="mt-8 flex flex-wrap items-center gap-3">
+            <input
+            name="q"
+            aria-label="Search"
+            defaultValue={q}
+            placeholder="Drug, sponsor, title or NCT ID"
+            className="w-72 rounded border px-3 py-2"
+            />
+            <select name="phase" aria-label="Phase" defaultValue={phase} className="rounded border bg-background px-3 py-2">
+            <option value="">Any phase</option>
+            {Object.entries(PHASES).map(([value, label]) => (
+                <option key={value} value={value}>
+                {label}
+                </option>
+            ))}
+            </select>
+            <label className="flex items-center gap-2">
+            <input type="checkbox" name="active" value="1" defaultChecked={active} />
+            Active only
+            </label>
+            <button className="rounded bg-foreground px-4 py-2 text-background">Search</button>
+        </Form>
+
+        <p className="mt-6 text-zinc-500">{total.toLocaleString("en-US")} trials</p>
+
+        <table className="mt-4 w-full text-left text-sm">
+            <thead>
+            <tr className="border-b">
+                <th className="py-2 pr-4">NCT ID</th>
+                <th className="py-2 pr-4">Title</th>
+                <th className="py-2 pr-4">Sponsor</th>
+                <th className="py-2 pr-4">Phase</th>
+                <th className="py-2 pr-4">Status</th>
+                <th className="py-2">Start</th>
+            </tr>
+            </thead>
+            <tbody>
+            {rows.map((t) => (
+                <tr key={t.nct_id} className="border-b align-top">
+                <td className="py-2 pr-4 font-mono">{t.nct_id}</td>
+                <td className="py-2 pr-4">{t.title}</td>
+                <td className="py-2 pr-4">{t.sponsor_name}</td>
+                <td className="whitespace-nowrap py-2 pr-4">{t.phase ? PHASES[t.phase] : "—"}</td>
+                <td className="py-2 pr-4">{t.status}</td>
+                <td className="py-2">{t.start_year ?? "—"}</td>
+                </tr>
+            ))}
+            </tbody>
+        </table>
+
+        <nav className="mt-6 flex gap-6">
+            {page > 1 && <Link href={pageLink(page - 1)}>← Previous</Link>}
+            {pages > 0 && <span>Page {page} of {pages}</span>}
+            {page < pages && <Link href={pageLink(page + 1)}>Next →</Link>}
+        </nav>
+        </>
+    );
+    }
+
+// A whole number from 1 to 1000; anything else in the URL falls back to page 1.
+function toPage(value: string | string[] | undefined) {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : 1;
+}

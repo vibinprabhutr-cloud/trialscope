@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { pool } from "@/lib/db";
 
 async function TrialCounts() {
@@ -27,6 +28,9 @@ export default function Home() {
       <Suspense fallback={<p className="mt-8 text-lg text-zinc-400">Loading trial counts...</p>}>
         <TrialCounts />
       </Suspense>
+      <Link href="/trials" className="mt-8 inline-block underline">
+        Search trials →
+      </Link>
     </main> 
   );
 }
