@@ -2,19 +2,9 @@ import { Suspense } from "react";
 import Form from "next/form";
 import Link from "next/link";
 import { pool } from "@/lib/db";
+import { PHASES } from "@/lib/phases";
 
 const PAGE_SIZE = 20;
-
-const PHASES: Record<string, string> = {
-    EARLY_PHASE1: "Early phase 1",
-    PHASE1: "Phase 1",
-    "PHASE1/PHASE2": "Phase 1/2",
-    PHASE2: "Phase 2",
-    "PHASE2/PHASE3": "Phase 2/3",
-    PHASE3: "Phase 3",
-    PHASE4: "Phase 4",
-    NOT_APPLICABLE: "Not applicable",
-};
 
 type Trial = {
     nct_id: string;
@@ -109,7 +99,11 @@ async function Search({ searchParams }: { searchParams: Promise<SearchParams> })
             {rows.map((t) => (
                 <tr key={t.nct_id} className="border-b align-top">
                 <td className="py-2 pr-4 font-mono">{t.nct_id}</td>
-                <td className="py-2 pr-4">{t.title}</td>
+                <td className="py-2 pr-4">
+                    <Link href={`/trials/${t.nct_id}`} className="hover:underline">
+                    {t.title}
+                    </Link>
+                </td>
                 <td className="py-2 pr-4">{t.sponsor_name}</td>
                 <td className="whitespace-nowrap py-2 pr-4">{t.phase ? PHASES[t.phase] : "—"}</td>
                 <td className="py-2 pr-4">{t.status}</td>
@@ -126,7 +120,7 @@ async function Search({ searchParams }: { searchParams: Promise<SearchParams> })
         </nav>
         </>
     );
-    }
+}
 
 // A whole number from 1 to 1000; anything else in the URL falls back to page 1.
 function toPage(value: string | string[] | undefined) {
