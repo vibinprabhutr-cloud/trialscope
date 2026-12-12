@@ -1,0 +1,26 @@
+# Checks every push to main and every pull request on a fresh Linux machine at GitHub.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# This workflow only reads the code, so it gets no permission to change anything.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # The build also type-checks every file, tests included.
+      - run: npm run build
