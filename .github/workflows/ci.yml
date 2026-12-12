@@ -24,3 +24,10 @@ jobs:
       - run: npm test
       # The build also type-checks every file, tests included.
       - run: npm run build
+
+  # Builds the Docker image too, so a change that breaks the Dockerfile fails here, not on the server.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t trialscope .
