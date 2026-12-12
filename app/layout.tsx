@@ -31,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               TrialScope
             </Link>
             <Link href="/trials">Search</Link>
+            <Link href="/changes">Changes</Link>
             <Link href="/drugs">Drugs</Link>
             <Link href="/sponsors">Sponsors</Link>
           </nav>
