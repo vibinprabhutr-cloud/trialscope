@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { pool } from "@/lib/db";
 import { PHASES } from "@/lib/phases";
+import { DRUGS, drugPattern } from "@/lib/drugs";
 
 const PAGE_SIZE = 20;
 
@@ -33,6 +34,7 @@ async function Search({ searchParams }: { searchParams: Promise<SearchParams> })
     const params = await searchParams;
     const q = typeof params.q === "string" ? params.q.trim() : "";
     const phase = typeof params.phase === "string" ? params.phase : "";
+    const drug = DRUGS.find((d) => d.slug === params.drug);
     const active = params.active === "1";
     const page = toPage(params.page);
 
@@ -46,20 +48,22 @@ async function Search({ searchParams }: { searchParams: Promise<SearchParams> })
                 OR EXISTS (SELECT 1 FROM trial_drugs AS d
                         WHERE d.nct_id = f.nct_id AND d.drug ILIKE $1))
         AND ($2 = '' OR phase = $2)
-        AND (NOT $3 OR is_active)
+        AND ($3 = '' OR EXISTS (SELECT 1 FROM trial_drugs AS d
+                                WHERE d.nct_id = f.nct_id AND d.drug ~* $3))
+        AND (NOT $4 OR is_active)
         ORDER BY start_date DESC NULLS LAST, nct_id
-        LIMIT $4 OFFSET $5`,
-        [`%${q}%`, phase, active, PAGE_SIZE, (page - 1) * PAGE_SIZE],
+        LIMIT $5 OFFSET $6`,
+        [`%${q}%`, phase, drug ? drugPattern(drug) : "", active, PAGE_SIZE, (page - 1) * PAGE_SIZE],
     );
 
     const total = rows[0]?.total ?? 0;
     const pages = Math.ceil(total / PAGE_SIZE);
     const pageLink = (p: number) =>
-        `/trials?${new URLSearchParams({ q, phase, active: active ? "1" : "", page: String(p) })}`;
+        `/trials?${new URLSearchParams({ q, phase, drug: drug?.slug ?? "", active: active ? "1" : "", page: String(p) })}`;
 
     return (
         <>
-        <Form action="/trials" className="mt-8 flex flex-wrap items-center gap-3">
+        <Form key={pageLink(1)} action="/trials" className="mt-8 flex flex-wrap items-center gap-3">
             <input
             name="q"
             aria-label="Search"
@@ -75,7 +79,15 @@ async function Search({ searchParams }: { searchParams: Promise<SearchParams> })
                 </option>
             ))}
             </select>
-            <label className="flex items-center gap-2">
+            <select name="drug" aria-label="Drug" defaultValue={drug?.slug ?? ""} className="rounded border bg-background px-3 py-2">
+            <option value="">Any drug</option>
+            {DRUGS.map((d) => (
+            <option key={d.slug} value={d.slug}>
+                {d.name}
+                </option>
+            ))}
+            </select>
+        <label className="flex items-center gap-2">
             <input type="checkbox" name="active" value="1" defaultChecked={active} />
             Active only
             </label>
