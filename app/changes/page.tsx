@@ -1,22 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { describeChange, type Change } from "@/lib/changes";
 import { pool } from "@/lib/db";
 import { DRUGS, drugPattern } from "@/lib/drugs";
-import { PHASES } from "@/lib/phases";
 import { SPONSORS } from "@/lib/sponsors";
 import { getWatchlist } from "@/lib/watchlist";
 
-type Change = {
-    nct_id: string;
-    field: string;
-    old_value: string | null;
-    new_value: string | null;
-    detected_at: Date;
-    title: string | null;
-    sponsor_name: string | null;
-    status: string | null;
-    phase: string | null;
-};
 
 // One section per kind of change, in this order. The keys match trial_changes.field.
 const KINDS: Record<string, string> = {
@@ -130,7 +119,7 @@ async function Changes({ searchParams }: { searchParams: Promise<Record<string, 
                         )}
                         </td>
                         <td className="py-2 pr-4">{c.sponsor_name ?? "—"}</td>
-                        <td className="whitespace-nowrap py-2">{describe(c)}</td>
+                        <td className="whitespace-nowrap py-2">{describeChange(c)}</td>
                     </tr>
                     ))}
                 </tbody>
@@ -142,28 +131,3 @@ async function Changes({ searchParams }: { searchParams: Promise<Record<string, 
     );
 }
 
-// Turns one stored change into words, e.g. "Recruiting → Completed" or "Jun 1, 2026 → Dec 1, 2026".
-function describe(c: Change) {
-    if (c.field === "added") return [c.phase && PHASES[c.phase], c.status && words(c.status)].filter(Boolean).join(", ");
-    if (c.field === "removed") return "Removed";
-    if (c.field === "has_results") return c.new_value === "true" ? "Results posted" : "Results removed";
-
-    const show = (value: string | null) => {
-        if (value === null) return "—";
-        if (c.field === "status") return words(value);
-        if (c.field === "phase") return PHASES[value] ?? value;
-        if (c.field.endsWith("_date")) return dateLabel(value);
-        return value;
-    };
-    return `${show(c.old_value)} → ${show(c.new_value)}`;
-}
-
-// "ACTIVE_NOT_RECRUITING" -> "Active Not Recruiting", the same as initcap(replace(...)) in the other pages' SQL.
-function words(code: string) {
-    return code.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-// "2026-12-14" -> "Dec 14, 2026". UTC, so the server's own time zone can't shift the day.
-function dateLabel(isoDate: string) {
-    return new Date(isoDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-}
