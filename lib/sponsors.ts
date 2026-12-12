@@ -25,7 +25,7 @@ export const SPONSORS: Sponsor[] = [
         "Terns, Inc., a subsidiary of Merck & Co., Inc. (Rahway, New Jersey USA)",
         ],
     },
-    { slug: "novo-nordisk", name: "Novo Nordisk", registeredAs: ["Novo Nordisk A/S"] },
+    { slug: "novo-nordisk", name: "Novo Nordisk", registeredAs: ["Novo Nordisk A/S "] },
     { slug: "pfizer", name: "Pfizer", registeredAs: ["Pfizer", "Wyeth is now a wholly owned subsidiary of Pfizer"] },
     { slug: "rhythm", name: "Rhythm Pharmaceuticals", registeredAs: ["Rhythm Pharmaceuticals, Inc."] },
     { slug: "roche", name: "Roche", registeredAs: ["Hoffmann-La Roche", "Genentech, Inc."] },
