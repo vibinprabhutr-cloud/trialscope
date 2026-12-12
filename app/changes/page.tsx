@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { pool } from "@/lib/db";
+import { DRUGS, drugPattern } from "@/lib/drugs";
 import { PHASES } from "@/lib/phases";
+import { SPONSORS } from "@/lib/sponsors";
+import { getWatchlist } from "@/lib/watchlist";
 
 type Change = {
     nct_id: string;
@@ -29,7 +32,7 @@ const KINDS: Record<string, string> = {
 
 export const metadata = { title: "What changed · TrialScope" };
 
-export default function ChangesPage() {
+export default function ChangesPage({ searchParams }: PageProps<"/changes">) {
     return (
         <main className="mx-auto max-w-5xl px-6 py-16">
         <h1 className="text-3xl font-semibold">What changed this week</h1>
@@ -38,31 +41,64 @@ export default function ChangesPage() {
             differences found in the last 7 days.
         </p>
         <Suspense fallback={<p className="mt-8 text-zinc-400">Loading…</p>}>
-            <Changes />
+            <Changes searchParams={searchParams} />
         </Suspense>
         </main>
     );
 }
 
-async function Changes() {
+async function Changes({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+    const mine = (await searchParams).mine === "1";
+    const watchlist = await getWatchlist();
+    const sponsors = SPONSORS.filter((s) => watchlist.sponsors.includes(s.slug));
+    const drugs = DRUGS.filter((d) => watchlist.drugs.includes(d.slug));
+    const watching = [...sponsors.map((s) => s.name), ...drugs.map((d) => d.name), ...watchlist.trials];
+
+  // With mine = false the whole OR group is true, so every change is shown.
+  // Otherwise a change counts if its trial is watched, or its sponsor is, or it tests a watched drug.
     const { rows } = await pool.query<Change>(
         `SELECT c.nct_id, c.field, c.old_value, c.new_value, c.detected_at,
                 f.title, f.sponsor_name, f.status, f.phase
         FROM trial_changes AS c
         LEFT JOIN trial_facts AS f USING (nct_id)
         WHERE c.detected_at > now() - interval '7 days'
+        AND (NOT $1
+                OR c.nct_id = ANY($2::text[])
+                OR f.sponsor_name = ANY($3::text[])
+                OR EXISTS (SELECT 1 FROM trial_drugs AS d WHERE d.nct_id = c.nct_id AND d.drug ~* ANY($4::text[])))
         ORDER BY c.detected_at DESC, f.sponsor_name, c.nct_id`,
+        [mine, watchlist.trials, sponsors.flatMap((s) => s.registeredAs), drugs.map(drugPattern)],
     );
-
-    if (rows.length === 0) {
-        return <p className="mt-8">No changes in the last 7 days. Changes appear once the pipeline has loaded new data.</p>;
-    }
 
     return (
         <>
-        <p className="mt-8">
+        <nav className="mt-8 flex gap-6">
+            <Link href="/changes" className={mine ? "" : "font-semibold underline"}>
+            All changes
+            </Link>
+            <Link href="/changes?mine=1" className={mine ? "font-semibold underline" : ""}>
+            My watchlist
+            </Link>
+        </nav>
+        {mine && (
+            <p className="mt-4 text-sm text-zinc-500">
+            {watching.length > 0 ? `Watching: ${watching.join(", ")}. ` : "You aren't watching anything yet. "}
+            <Link href="/watchlist" className="underline">
+                Edit watchlist
+            </Link>
+            </p>
+        )}
+        {rows.length === 0 ? (
+            <p className="mt-8">
+            {mine
+                ? "Nothing you watch changed in the last 7 days."
+                : "No changes in the last 7 days. Changes appear once the pipeline has loaded new data."}
+            </p>
+        ) : (
+            <p className="mt-8">
             {rows.length} changes. Latest update: {rows[0].detected_at.toLocaleDateString("en-GB", { dateStyle: "long" })}.
-        </p>
+            </p>
+        )}
         {Object.entries(KINDS).map(([field, heading]) => {
             const changes = rows.filter((r) => r.field === field);
             if (changes.length === 0) return null;
@@ -78,7 +114,7 @@ async function Changes() {
                     <th className="py-2 pr-4">Trial</th>
                     <th className="py-2 pr-4">Sponsor</th>
                     <th className="py-2">Change</th>
-                    </tr>
+                        </tr>
                 </thead>
                 <tbody>
                     {changes.map((c) => (
