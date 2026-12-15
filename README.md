@@ -17,7 +17,7 @@ previous download, and lets anyone search the trials and follow a personal watch
 
 ## Features
 
-- **Search** 15,292 trials by text (title, sponsor, NCT ID or drug), phase, drug and active status.
+- **Search** more than 15,000 trials by text (title, sponsor, NCT ID or drug), phase, drug and active status.
   Filters live in the URL, so a search can be bookmarked or shared, and results are paginated.
 - **What changed:** each load is compared with the one before. New trials, status and phase changes,
   moved start and completion dates, enrollment changes and posted results are listed by category.
@@ -30,7 +30,7 @@ previous download, and lets anyone search the trials and follow a personal watch
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[ClinicalTrials.gov API v2] -->|"weekly GitHub Actions run:<br>ingest, transform, load"| B[("Neon PostgreSQL 18<br>AWS Singapore")]
     B -->|"read-only role,<br>pooled connection"| C["Next.js on Vercel<br>functions in Singapore"]
     C --> D[Browser]
